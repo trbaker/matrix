@@ -1,3 +1,3 @@
 # matrix
 
-A reproduction of a matrix style waaterfall, written in HTML. 
+A reproduction of the Matrix rain/waaterfall style, written in HTML. 
