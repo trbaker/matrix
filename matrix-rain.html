@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matrix Rain</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+  }
+  /* subtle vignette + scanlines for that CRT feel */
+  #overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.5) 100%),
+      repeating-linear-gradient(
+        to bottom,
+        rgba(0,0,0,0) 0px,
+        rgba(0,0,0,0) 2px,
+        rgba(0,0,0,0.12) 3px,
+        rgba(0,0,0,0.12) 4px
+      );
+  }
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+<div id="overlay"></div>
+<script>
+(() => {
+  const canvas = document.getElementById('matrix');
+  const ctx = canvas.getContext('2d');
+
+  // Glyph set: half-width katakana + latin digits + a few symbols, the classic mix.
+  const katakana = 'アァカサタナハマヤャラワガザダバパイィキシチニヒミリヰギジヂビピウゥクスツヌフムユュルグズブヅプエェケセテネヘメレヱゲゼデベペオォコソトノホモヨョロヲゴゾドボポヴッン';
+  const digits = '0123456789';
+  const symbols = ':・."=*+-<>¦｜╌';
+  const glyphs = (katakana + digits + symbols).split('');
+
+  const fontSize = 16;
+  const MAX_STREAMS_PER_COLUMN = 4;   // how many drops can share one vertical at once
+  const SPAWN_CHANCE = 0.022;         // per-column chance each frame to launch a new stream
+  let columns, columnStreams, rows;
+
+  // a single falling stream: its own position, speed, and glyph-flicker rate
+  function makeStream() {
+    return {
+      y: Math.random() * -40,                       // start above the top, staggered
+      speed: (0.35 + Math.random() * 1.15) * 0.765,  // wide speed spread, slowed 10% then 15%
+      flicker: 0.6 + Math.random() * 0.38           // how often its glyph swaps
+    };
+  }
+
+  function setup() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    columns = Math.floor(canvas.width / fontSize);
+    rows = canvas.height / fontSize;
+    // each column owns a list of active streams; seed each with a random few
+    columnStreams = new Array(columns).fill(0).map(() => {
+      const n = Math.floor(Math.random() * MAX_STREAMS_PER_COLUMN);
+      return new Array(n).fill(0).map(makeStream);
+    });
+    ctx.font = fontSize + 'px monospace';
+  }
+
+  function draw() {
+    // translucent black fill creates the fading trail behind each glyph
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.06)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.font = fontSize + 'px monospace';
+    ctx.textAlign = 'center';
+
+    for (let i = 0; i < columns; i++) {
+      const streams = columnStreams[i];
+      const x = i * fontSize + fontSize / 2;
+
+      // maybe launch a new simultaneous stream in this column
+      if (streams.length < MAX_STREAMS_PER_COLUMN && Math.random() < SPAWN_CHANCE) {
+        streams.push(makeStream());
+      }
+
+      for (let s = streams.length - 1; s >= 0; s--) {
+        const stream = streams[s];
+        const y = stream.y * fontSize;
+        const char = glyphs[Math.floor(Math.random() * glyphs.length)];
+
+        // leading character glows white-green; trail is pure green
+        if (Math.random() > stream.flicker) {
+          ctx.fillStyle = '#cfffcf';
+          ctx.shadowColor = '#9bff9b';
+          ctx.shadowBlur = 8;
+        } else {
+          ctx.fillStyle = '#00ff41';
+          ctx.shadowColor = '#00ff41';
+          ctx.shadowBlur = 6;
+        }
+
+        ctx.fillText(char, x, y);
+        ctx.shadowBlur = 0;
+
+        stream.y += stream.speed;
+
+        // retire the stream once it's well past the bottom (randomized tail)
+        if (stream.y > rows + Math.random() * 20) {
+          streams.splice(s, 1);
+        }
+      }
+    }
+  }
+
+  setup();
+  window.addEventListener('resize', setup);
+
+  // ~30fps gives that slightly stepped, deliberate cadence of the film effect
+  let last = 0;
+  function loop(t) {
+    if (t - last > 33) {
+      draw();
+      last = t;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
